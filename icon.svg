@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="iBg" cx="50%" cy="32%" r="72%">
+      <stop offset="0%" stop-color="#0f533e"/>
+      <stop offset="56%" stop-color="#06281e"/>
+      <stop offset="100%" stop-color="#02110c"/>
+    </radialGradient>
+    <linearGradient id="iGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="48%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="iFur" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#f3b660"/>
+      <stop offset="54%" stop-color="#d9822b"/>
+      <stop offset="100%" stop-color="#9e5316"/>
+    </linearGradient>
+    <linearGradient id="iCream" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff8e8"/>
+      <stop offset="100%" stop-color="#efd1a1"/>
+    </linearGradient>
+    <linearGradient id="iBand" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#iBg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="94" fill="none" stroke="url(#iGold)" stroke-width="6" stroke-opacity="0.72"/>
+  <circle cx="256" cy="256" r="186" fill="none" stroke="#10b981" stroke-width="3" stroke-dasharray="14 10" stroke-opacity="0.45"/>
+  <path d="M180 184 C156 154 120 160 110 218 C105 242 126 254 142 232 C152 218 164 202 180 198 Z" fill="url(#iFur)" stroke="#7c3e10" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M168 188 C150 174 130 184 126 218 C134 218 148 206 168 198 Z" fill="#a85a2c" opacity="0.6"/>
+  <path d="M332 184 C354 140 386 142 400 196 C406 226 388 242 370 224 C358 212 346 202 332 198 Z" fill="url(#iFur)" stroke="#7c3e10" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M344 188 C360 166 378 168 386 202 C376 204 362 200 344 198 Z" fill="#a85a2c" opacity="0.6"/>
+  <path d="M174 344 L338 344 L256 430 Z" fill="url(#iBand)" stroke="#022c22" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M202 356 L256 408 L310 356" fill="none" stroke="url(#iGold)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M162 248 C162 174 204 136 256 136 C308 136 350 174 350 248 C350 318 308 360 256 360 C204 360 162 318 162 248 Z" fill="url(#iFur)" stroke="#7c3e10" stroke-width="4"/>
+  <ellipse cx="216" cy="212" rx="18" ry="10" transform="rotate(-14 216 212)" fill="#fbe2b4"/>
+  <ellipse cx="296" cy="212" rx="18" ry="10" transform="rotate(14 296 212)" fill="#fbe2b4"/>
+  <path d="M188 292 C188 258 220 248 256 248 C292 248 324 258 324 292 C324 334 294 356 256 356 C218 356 188 334 188 292 Z" fill="url(#iCream)"/>
+  <circle cx="214" cy="246" r="18" fill="#23130b"/>
+  <circle cx="208" cy="240" r="6" fill="#ffffff"/>
+  <circle cx="220" cy="251" r="2.6" fill="#ffffff"/>
+  <circle cx="298" cy="246" r="18" fill="#23130b"/>
+  <circle cx="292" cy="240" r="6" fill="#ffffff"/>
+  <circle cx="304" cy="251" r="2.6" fill="#ffffff"/>
+  <path d="M234 276 C234 264 278 264 278 276 C278 292 264 302 256 302 C248 302 234 292 234 276 Z" fill="#23130b"/>
+  <ellipse cx="250" cy="274" rx="8" ry="4" fill="#6b4b3e"/>
+  <path d="M242 308 Q256 346 270 308 Z" fill="#fb7185"/>
+  <path d="M256 308 L256 326" stroke="#be185d" stroke-width="3" stroke-linecap="round"/>
+  <path d="M256 302 C250 318 230 318 222 306 M256 302 C262 318 282 318 290 306" fill="none" stroke="#3c2214" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="256" cy="368" r="24" fill="url(#iGold)" stroke="#78350f" stroke-width="4"/>
+  <path d="M256 355 L260 364 L270 365 L262 371 L264 381 L256 376 L248 381 L250 371 L242 365 L252 364 Z" fill="#064e3b"/>
+  <path d="M108 118 L114 134 L130 140 L114 146 L108 162 L102 146 L86 140 L102 134 Z" fill="#fde047"/>
+  <path d="M402 96 L406 108 L418 112 L406 116 L402 128 L398 116 L386 112 L398 108 Z" fill="#34d399"/>
+</svg>
