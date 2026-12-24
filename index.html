@@ -138,12 +138,12 @@
 
           <div class="home-kpi-strip" aria-label="Resumo do bolão">
             <div class="kpi-item">
-              <strong>73</strong>
+              <strong id="home-kpi-tickets">74</strong>
               <span>Bilhetes</span>
             </div>
             <span class="kpi-sep" aria-hidden="true"></span>
             <div class="kpi-item">
-              <strong>219</strong>
+              <strong id="home-kpi-games">222</strong>
               <span>Jogos</span>
             </div>
             <span class="kpi-sep" aria-hidden="true"></span>
@@ -159,7 +159,7 @@
         <div class="view-header">
           <div>
             <h1 class="view-title">Todos os jogos</h1>
-            <p class="view-sub" id="games-counter">219 jogos em 73 bilhetes</p>
+            <p class="view-sub" id="games-counter">222 jogos em 74 bilhetes</p>
           </div>
         </div>
 
@@ -177,7 +177,7 @@
             <span id="games-poll-text">Atualização automática ativa após as 11h</span>
           </div>
           <div class="drawn-bar-stats">
-            <div class="mini-stat"><strong id="games-total-count">219</strong><span>Jogos</span></div>
+            <div class="mini-stat"><strong id="games-total-count">222</strong><span>Jogos</span></div>
             <div class="mini-stat"><strong id="games-best-hit">—</strong><span>Melhor</span></div>
             <div class="mini-stat"><strong id="games-prize-count">0</strong><span>Prêmios</span></div>
           </div>
@@ -194,16 +194,23 @@
           <button type="button" id="btn-games-manual" class="btn btn-gold-outline btn-full">Colar dezenas manualmente</button>
         </article>
 
+        <button type="button" id="btn-games-add" class="btn btn-add-game btn-full">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Adicionar jogo (Bolão ou Individual)</span>
+        </button>
+
         <div class="search-panel">
           <div class="search-box">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input type="text" id="games-search" inputmode="numeric" placeholder="Filtrar dezenas (ex.: 10 33)" autocomplete="off">
+            <input type="text" id="games-search" placeholder="Filtrar dezenas (ex.: 10 33)" autocomplete="off">
             <button type="button" id="btn-clear-search" class="clear-btn hidden" aria-label="Limpar busca">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
           <div class="filter-strip" id="filter-strip" role="tablist" aria-label="Filtros de jogos">
             <button type="button" class="filter-chip active" data-filter="all">Todos</button>
+            <button type="button" class="filter-chip" data-filter="pool">Bolão</button>
+            <button type="button" class="filter-chip" data-filter="individual">Individual</button>
             <button type="button" class="filter-chip" data-filter="hits">Com acertos</button>
             <button type="button" class="filter-chip" data-filter="3plus">3+ acertos</button>
             <button type="button" class="filter-chip" data-filter="4plus">Quadra+</button>
@@ -215,9 +222,12 @@
         <div id="games-list" class="games-list"></div>
         <div id="games-empty" class="empty-state hidden">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <strong>Nenhum jogo encontrado</strong>
-          <p>Ajuste as dezenas digitadas ou limpe o filtro ativo.</p>
-          <button type="button" id="btn-reset-filters" class="btn btn-secondary">Limpar filtros</button>
+          <strong id="games-empty-title">Nenhum jogo encontrado</strong>
+          <p id="games-empty-desc">Ajuste as dezenas digitadas ou limpe o filtro ativo.</p>
+          <div class="empty-actions">
+            <button type="button" id="btn-empty-add" class="btn btn-primary hidden">Adicionar jogo</button>
+            <button type="button" id="btn-reset-filters" class="btn btn-secondary">Limpar filtros</button>
+          </div>
         </div>
       </section>
 
@@ -371,6 +381,14 @@
             </div>
           </div>
           <div class="action-list">
+            <button type="button" class="action-row" id="btn-settings-add-game">
+              <span class="action-ico emerald"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
+              <span class="action-body">
+                <strong>Adicionar jogo extra</strong>
+                <small>Salva no bolão ou individual neste aparelho</small>
+              </span>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
             <button type="button" class="action-row" id="btn-settings-fetch">
               <span class="action-ico emerald"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></span>
               <span class="action-body">
@@ -507,6 +525,39 @@
       <div class="sheet-actions">
         <button type="button" id="btn-manual-random" class="btn btn-secondary hidden">Sortear 6 aleatórias</button>
         <button type="button" id="btn-manual-apply" class="btn btn-primary btn-full">Aplicar dezenas</button>
+      </div>
+    </div>
+
+    <div id="sheet-add-game" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="sheet-add-game-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3 id="sheet-add-game-title">Adicionar jogo</h3>
+        <button type="button" class="icon-btn" data-close-modal aria-label="Fechar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p class="sheet-desc">Escolha se o jogo entra no bolão ou é individual. Fica salvo neste aparelho (localStorage).</p>
+      <div class="segmented segmented-sm" role="radiogroup" aria-label="Tipo do jogo">
+        <button type="button" class="seg-btn active" data-add-scope="pool" aria-checked="true">
+          <span>Bolão</span>
+        </button>
+        <button type="button" class="seg-btn" data-add-scope="individual" aria-checked="false">
+          <span>Individual</span>
+        </button>
+      </div>
+      <div class="sheet-field">
+        <label class="field-label-sm" for="add-game-label">Identificação (opcional)</label>
+        <input type="text" id="add-game-label" class="field-input sheet-input" maxlength="32" placeholder="Ex.: Extra 1 ou Meu jogo">
+      </div>
+      <div class="sheet-field">
+        <label class="field-label-sm" for="add-game-input">6 dezenas (01 a 60)</label>
+        <textarea id="add-game-input" class="sheet-textarea" rows="2" placeholder="Ex.: 04 - 11 - 22 - 33 - 44 - 55"></textarea>
+      </div>
+      <div id="add-game-preview" class="manual-preview"></div>
+      <p id="add-game-saved-note" class="add-game-meta hidden"></p>
+      <div class="sheet-actions">
+        <button type="button" id="btn-add-game-random" class="btn btn-secondary btn-full">Gerar 6 aleatórias</button>
+        <button type="button" id="btn-add-game-save" class="btn btn-primary btn-full">Salvar jogo</button>
       </div>
     </div>
 

@@ -13,7 +13,8 @@
     division: "mega3100_division",
     notifPref: "mega3100_notif_pref",
     notifOpts: "mega3100_notif_opts",
-    firedAlerts: "mega3100_fired_alerts"
+    firedAlerts: "mega3100_fired_alerts",
+    customGames: "mega3100_custom_games"
   };
 
   const DEFAULT_DIVISION = {
@@ -34,7 +35,6 @@
   const FUNNY_QUOTES = [
     "Contagem regressiva para ficarmos ricos",
     "Sorte boa é aquela conferida sem pressa",
-    "Já pode rascunhar a carta de demissão (só rascunhar)",
     "Se bater as 6, ninguém mais responde no grupo",
     "Modo milionário carregando... confia nas 6",
     "Falta pouco pra virar sócio da paz e do descanso",
@@ -115,44 +115,21 @@
   [70,"IMG_6369","A43B-35C8406553CF18676A-5",[6, 17, 21, 35, 43, 57],[3, 9, 20, 25, 56, 60],[1, 16, 20, 33, 47, 56]],
   [71,"IMG_6369","A43B-D279106D7A369FBFC3-1",[2, 9, 34, 35, 41, 58],[13, 14, 20, 47, 48, 52],[1, 16, 30, 54, 56, 57]],
   [72,"IMG_6368","A43B-8A56206A66A128439E-4",[7, 15, 16, 34, 43, 52],[6, 15, 29, 33, 42, 51],[3, 10, 20, 29, 35, 53]],
-  [73,"IMG_6368","A43B-C4A0106AF60330AD48-8",[7, 9, 13, 19, 20, 21],[1, 2, 3, 8, 10, 25],[6, 9, 10, 12, 20, 21]]
+  [73,"IMG_6368","A43B-C4A0106AF60330AD48-8",[7, 9, 13, 19, 20, 21],[1, 2, 3, 8, 10, 25],[6, 9, 10, 12, 20, 21]],
+  [74,"EXTRA_74","A440-061E94725F2D32D478-8",[2, 12, 19, 34, 46, 57],[7, 14, 23, 36, 48, 59],[9, 16, 29, 38, 47, 60]]
 ];
 
   const ALL_GAMES = [];
   const GAME_KEY_COUNT = new Map();
   const FREQ = new Array(61).fill(0);
 
-  RAW_TICKETS.forEach(function (t) {
-    const ticketNum = t[0];
-    const photo = t[1];
-    const code = t[2];
-    const labels = ["A", "B", "C"];
-    for (let i = 0; i < 3; i++) {
-      const nums = t[3 + i];
-      const key = nums.join("-");
-      GAME_KEY_COUNT.set(key, (GAME_KEY_COUNT.get(key) || 0) + 1);
-      nums.forEach(function (n) { FREQ[n] += 1; });
-      ALL_GAMES.push({
-        id: ticketNum + "-" + labels[i],
-        ticketNum: ticketNum,
-        photo: photo,
-        code: code,
-        label: labels[i],
-        nums: nums,
-        key: key
-      });
-    }
-  });
-
-  ALL_GAMES.forEach(function (g) {
-    g.isDup = (GAME_KEY_COUNT.get(g.key) || 0) > 1;
-  });
-
   const state = {
     tab: "home",
     theme: "light",
     officialResult: null,
     simResult: null,
+    customGames: [],
+    addScope: "pool",
     division: Object.assign({}, DEFAULT_DIVISION),
     notifOpts: Object.assign({}, DEFAULT_NOTIF_OPTS),
     filter: "all",
@@ -167,6 +144,85 @@
     pollAttempts: 0,
     quoteIdx: 0
   };
+
+  function getPoolCounts() {
+    let customPool = 0;
+    let customIndividual = 0;
+    state.customGames.forEach(function (cg) {
+      if (cg.scope === "individual") customIndividual++;
+      else customPool++;
+    });
+    const officialTickets = RAW_TICKETS.length;
+    const officialGames = officialTickets * 3;
+    return {
+      officialTickets: officialTickets,
+      officialGames: officialGames,
+      customPoolGames: customPool,
+      customIndividualGames: customIndividual,
+      totalPoolGames: officialGames + customPool,
+      totalGames: officialGames + customPool + customIndividual
+    };
+  }
+
+  function rebuildGamesIndex() {
+    ALL_GAMES.length = 0;
+    GAME_KEY_COUNT.clear();
+    FREQ.fill(0);
+
+    RAW_TICKETS.forEach(function (t) {
+      const ticketNum = t[0];
+      const photo = t[1];
+      const code = t[2];
+      const labels = ["A", "B", "C"];
+      for (let i = 0; i < 3; i++) {
+        const nums = t[3 + i];
+        const key = nums.join("-");
+        GAME_KEY_COUNT.set(key, (GAME_KEY_COUNT.get(key) || 0) + 1);
+        nums.forEach(function (n) { FREQ[n] += 1; });
+        ALL_GAMES.push({
+          id: ticketNum + "-" + labels[i],
+          ticketNum: ticketNum,
+          photo: photo,
+          code: code,
+          label: labels[i],
+          nums: nums,
+          key: key,
+          scope: "pool",
+          isCustom: false,
+          title: ""
+        });
+      }
+    });
+
+    let poolIdx = 0;
+    let indivIdx = 0;
+    state.customGames.forEach(function (cg) {
+      const isIndiv = cg.scope === "individual";
+      if (isIndiv) indivIdx++;
+      else poolIdx++;
+      const nums = cg.nums.slice().sort(function (a, b) { return a - b; });
+      const key = nums.join("-");
+      GAME_KEY_COUNT.set(key, (GAME_KEY_COUNT.get(key) || 0) + 1);
+      nums.forEach(function (n) { FREQ[n] += 1; });
+      ALL_GAMES.push({
+        id: cg.id,
+        customId: cg.id,
+        ticketNum: isIndiv ? 200000 + indivIdx : 100000 + poolIdx,
+        photo: "LOCAL",
+        code: "",
+        label: isIndiv ? "I" + indivIdx : "E" + poolIdx,
+        nums: nums,
+        key: key,
+        scope: isIndiv ? "individual" : "pool",
+        isCustom: true,
+        title: cg.title || (isIndiv ? ("Individual " + pad2(indivIdx)) : ("Extra Bolão " + pad2(poolIdx)))
+      });
+    });
+
+    ALL_GAMES.forEach(function (g) {
+      g.isDup = (GAME_KEY_COUNT.get(g.key) || 0) > 1;
+    });
+  }
 
   function pad2(n) {
     return String(Math.max(0, Math.floor(n))).padStart(2, "0");
@@ -286,6 +342,35 @@
         state.notifOpts = Object.assign({}, DEFAULT_NOTIF_OPTS, JSON.parse(savedOpts));
       } catch (e) {}
     }
+
+    const savedCustom = safeGet(STORAGE_KEYS.customGames);
+    if (savedCustom) {
+      try {
+        const list = JSON.parse(savedCustom);
+        if (Array.isArray(list)) {
+          state.customGames = list.filter(function (item) {
+            if (!item || !Array.isArray(item.nums) || item.nums.length !== 6) return false;
+            const clean = item.nums.map(function (x) { return parseInt(x, 10); });
+            const uniq = new Set(clean);
+            return uniq.size === 6 && clean.every(function (n) { return n >= 1 && n <= 60; });
+          }).map(function (item, idx) {
+            return {
+              id: typeof item.id === "string" && item.id ? item.id : ("custom-loaded-" + idx),
+              scope: item.scope === "individual" ? "individual" : "pool",
+              title: typeof item.title === "string" ? item.title.trim().slice(0, 32) : "",
+              nums: item.nums.map(function (x) { return parseInt(x, 10); }).sort(function (a, b) { return a - b; }),
+              createdAt: typeof item.createdAt === "string" ? item.createdAt : ""
+            };
+          });
+        }
+      } catch (e) {
+        state.customGames = [];
+      }
+    }
+  }
+
+  function saveCustomGames() {
+    safeSet(STORAGE_KEYS.customGames, JSON.stringify(state.customGames));
   }
 
   function saveDivision() {
@@ -623,10 +708,11 @@
     sEl.textContent = pad2(totalSec % 60);
   }
 
-  function computeDrawStats(draw) {
+  function computeDrawStats(draw, scopeFilter) {
     if (!draw) return { bestHit: 0, quadras: 0, quinas: 0, senas: 0, totalPrizes: 0, withHits: 0 };
     let bestHit = 0, quadras = 0, quinas = 0, senas = 0, withHits = 0;
     ALL_GAMES.forEach(function (g) {
+      if (scopeFilter && g.scope !== scopeFilter) return;
       const h = countHits(g.nums, draw.nums);
       if (h > bestHit) bestHit = h;
       if (h >= 1) withHits++;
@@ -685,7 +771,10 @@
 
   function renderHome() {
     const draw = getActiveDraw();
+    const counts = getPoolCounts();
     document.getElementById("sim-banner").classList.toggle("hidden", !state.simResult);
+    document.getElementById("home-kpi-tickets").textContent = String(counts.officialTickets);
+    document.getElementById("home-kpi-games").textContent = String(counts.totalGames);
     document.getElementById("home-kpi-participants").textContent = String(state.division.participants);
 
     const pill = document.getElementById("draw-status-pill");
@@ -727,7 +816,9 @@
     const counter = document.getElementById("games-counter");
     const summaryBar = document.getElementById("games-summary-bar");
     const clearBtn = document.getElementById("btn-clear-search");
-    const st = computeDrawStats(draw);
+    const counts = getPoolCounts();
+    const statsScope = (state.filter === "pool" || state.filter === "individual") ? state.filter : null;
+    const st = computeDrawStats(draw, statsScope);
 
     renderDrawnBallsInto(document.getElementById("games-drawn-balls"), draw);
     const badge = document.getElementById("games-draw-badge");
@@ -759,7 +850,9 @@
       });
     }
 
-    if (state.filter === "hits") filtered = filtered.filter(function (item) { return draw && item.hits >= 1; });
+    if (state.filter === "pool") filtered = filtered.filter(function (item) { return item.game.scope === "pool"; });
+    else if (state.filter === "individual") filtered = filtered.filter(function (item) { return item.game.scope === "individual"; });
+    else if (state.filter === "hits") filtered = filtered.filter(function (item) { return draw && item.hits >= 1; });
     else if (state.filter === "3plus") filtered = filtered.filter(function (item) { return draw && item.hits >= 3; });
     else if (state.filter === "4plus") filtered = filtered.filter(function (item) { return draw && item.hits >= 4; });
     else if (state.filter === "dup") filtered = filtered.filter(function (item) { return item.game.isDup; });
@@ -772,20 +865,41 @@
       });
     }
 
-    counter.textContent = filtered.length + " de 219 jogos · 73 bilhetes";
+    const extraParts = [];
+    if (counts.customPoolGames > 0) extraParts.push("+" + counts.customPoolGames + " extra bolão");
+    if (counts.customIndividualGames > 0) extraParts.push("+" + counts.customIndividualGames + " indiv.");
+    counter.textContent = filtered.length + " de " + counts.totalGames + " jogos · " + counts.officialTickets + " bilhetes" + (extraParts.length ? " · " + extraParts.join(" · ") : "");
 
-    if (queryNums.length > 0 || draw) {
+    if (queryNums.length > 0 || draw || state.filter === "individual" || counts.customPoolGames > 0) {
       const parts = [];
+      if (state.filter === "pool") parts.push("Escopo: Bolão (" + counts.totalPoolGames + ")");
+      else if (state.filter === "individual") parts.push("Escopo: Individual (" + counts.customIndividualGames + ")");
       if (queryNums.length > 0) parts.push("Filtro: " + queryNums.map(pad2).join(", "));
       if (draw) parts.push("Quadras: " + st.quadras + " · Quinas: " + st.quinas + " · Senas: " + st.senas);
-      summaryBar.textContent = parts.join(" · ");
-      summaryBar.classList.remove("hidden");
+      if (parts.length > 0) {
+        summaryBar.textContent = parts.join(" · ");
+        summaryBar.classList.remove("hidden");
+      } else {
+        summaryBar.classList.add("hidden");
+      }
     } else {
       summaryBar.classList.add("hidden");
     }
 
     list.innerHTML = "";
     if (filtered.length === 0) {
+      const emptyTitle = document.getElementById("games-empty-title");
+      const emptyDesc = document.getElementById("games-empty-desc");
+      const emptyAdd = document.getElementById("btn-empty-add");
+      if (state.filter === "individual" && counts.customIndividualGames === 0 && queryNums.length === 0) {
+        if (emptyTitle) emptyTitle.textContent = "Nenhum jogo individual salvo";
+        if (emptyDesc) emptyDesc.textContent = "Adicione um jogo só seu para conferir separado do bolão.";
+        if (emptyAdd) emptyAdd.classList.remove("hidden");
+      } else {
+        if (emptyTitle) emptyTitle.textContent = "Nenhum jogo encontrado";
+        if (emptyDesc) emptyDesc.textContent = "Ajuste as dezenas digitadas ou limpe o filtro ativo.";
+        if (emptyAdd) emptyAdd.classList.add("hidden");
+      }
       empty.classList.remove("hidden");
       return;
     }
@@ -800,6 +914,8 @@
       const hits = item.hits;
       const card = document.createElement("article");
       let cls = "game-card";
+      if (g.isCustom && g.scope === "individual") cls += " is-individual";
+      else if (g.isCustom) cls += " is-custom-pool";
       if (hits === 4) cls += " tier-quadra";
       else if (hits >= 5) cls += " tier-sena";
       card.className = cls;
@@ -808,11 +924,17 @@
       top.className = "game-card-top";
       const title = document.createElement("span");
       title.className = "game-title";
-      title.textContent = "Bilhete " + pad2(g.ticketNum) + " · Jogo " + g.label;
+      title.textContent = g.isCustom ? g.title : ("Bilhete " + pad2(g.ticketNum) + " · Jogo " + g.label);
       top.appendChild(title);
 
       const badges = document.createElement("div");
       badges.className = "game-badges";
+      if (g.isCustom) {
+        const sc = document.createElement("span");
+        sc.className = "badge-scope " + (g.scope === "individual" ? "individual" : "pool");
+        sc.textContent = g.scope === "individual" ? "Individual" : "Extra · Bolão";
+        badges.appendChild(sc);
+      }
       if (g.isDup) {
         const dup = document.createElement("span");
         dup.className = "badge-dup";
@@ -827,6 +949,16 @@
         else if (hits >= 1) { hb.className = "badge-hit has"; hb.textContent = hits + (hits === 1 ? " acerto" : " acertos"); }
         else { hb.className = "badge-hit"; hb.textContent = "0 acertos"; }
         badges.appendChild(hb);
+      }
+      if (g.isCustom) {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-del-game";
+        delBtn.setAttribute("aria-label", "Excluir jogo");
+        delBtn.title = "Excluir jogo";
+        delBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+        delBtn.addEventListener("click", function () { deleteCustomGame(g.customId); });
+        badges.appendChild(delBtn);
       }
       top.appendChild(badges);
       card.appendChild(top);
@@ -926,14 +1058,17 @@
   function buildShareText() {
     const draw = getActiveDraw();
     const math = getDivisionMath();
+    const counts = getPoolCounts();
+    const poolCost = fmtBRL(counts.totalPoolGames * 6);
+    const poolExtraNote = counts.customPoolGames > 0 ? (" (+" + counts.customPoolGames + " extra)") : "";
     const lines = [
       "Mega da Virada 2026 · Concurso " + CONCURSO,
-      "Bolão: 73 bilhetes · 219 jogos (R$ 1.314,00)"
+      "Bolão: " + counts.officialTickets + " bilhetes · " + counts.totalPoolGames + " jogos" + poolExtraNote + " (" + poolCost + ")"
     ];
     if (draw) {
-      const st = computeDrawStats(draw);
+      const st = computeDrawStats(draw, "pool");
       lines.push((draw.isSim ? "Simulação: " : "Dezenas sorteadas: ") + draw.nums.map(pad2).join(" - "));
-      lines.push("Melhor acerto: " + st.bestHit + "/6 · Sena: " + st.senas + " · Quina: " + st.quinas + " · Quadra: " + st.quadras);
+      lines.push("Melhor acerto no bolão: " + st.bestHit + "/6 · Sena: " + st.senas + " · Quina: " + st.quinas + " · Quadra: " + st.quadras);
     } else {
       lines.push("Sorteio: 01/01/2027 às 11:00 (Brasília)");
     }
@@ -1087,6 +1222,93 @@
       : (!isSim && state.officialResult ? state.officialResult.nums.map(pad2).join(" ") : "");
     updateManualPreview();
     openSheet("sheet-manual");
+  }
+
+  function syncAddScopeButtons() {
+    document.querySelectorAll("[data-add-scope]").forEach(function (btn) {
+      const active = btn.getAttribute("data-add-scope") === state.addScope;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-checked", String(active));
+    });
+  }
+
+  function updateAddGamePreview() {
+    const input = document.getElementById("add-game-input");
+    const wrap = document.getElementById("add-game-preview");
+    if (!input || !wrap) return;
+    const nums = parseDrawNumbers(input.value);
+    wrap.innerHTML = "";
+    nums.forEach(function (n) {
+      const chip = document.createElement("span");
+      chip.className = "preview-chip";
+      chip.textContent = pad2(n);
+      wrap.appendChild(chip);
+    });
+  }
+
+  function openAddGameModal(defaultScope) {
+    state.addScope = defaultScope === "individual" ? "individual" : "pool";
+    syncAddScopeButtons();
+    const labelEl = document.getElementById("add-game-label");
+    const inputEl = document.getElementById("add-game-input");
+    const noteEl = document.getElementById("add-game-saved-note");
+    if (labelEl) labelEl.value = "";
+    if (inputEl) inputEl.value = "";
+    updateAddGamePreview();
+    if (noteEl) {
+      const counts = getPoolCounts();
+      const totalExtras = counts.customPoolGames + counts.customIndividualGames;
+      if (totalExtras > 0) {
+        noteEl.textContent = "Salvos neste aparelho: " + counts.customPoolGames + " no bolão · " + counts.customIndividualGames + " individual(is).";
+        noteEl.classList.remove("hidden");
+      } else {
+        noteEl.classList.add("hidden");
+      }
+    }
+    openSheet("sheet-add-game");
+  }
+
+  function saveCustomGame() {
+    const inputEl = document.getElementById("add-game-input");
+    const labelEl = document.getElementById("add-game-label");
+    const nums = parseDrawNumbers(inputEl ? inputEl.value : "");
+    if (nums.length !== 6) {
+      showToast("Faltam dezenas", "Informe exatamente 6 números diferentes entre 01 e 60.", "error");
+      return;
+    }
+    const key = nums.join("-");
+    const alreadyExists = ALL_GAMES.some(function (g) { return g.key === key; });
+    const title = labelEl ? labelEl.value.trim().slice(0, 32) : "";
+    const newItem = {
+      id: "cg-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6),
+      scope: state.addScope === "individual" ? "individual" : "pool",
+      title: title,
+      nums: nums,
+      createdAt: new Date().toISOString()
+    };
+    state.customGames.push(newItem);
+    saveCustomGames();
+    rebuildGamesIndex();
+    closeModals();
+    state.filter = newItem.scope === "individual" ? "individual" : "all";
+    document.querySelectorAll(".filter-chip").forEach(function (c) {
+      c.classList.toggle("active", c.getAttribute("data-filter") === state.filter);
+    });
+    renderAll();
+    if (state.tab !== "games") switchTab("games");
+    const labelTxt = newItem.scope === "individual" ? "Jogo individual salvo" : "Jogo adicionado ao bolão";
+    const extraWarn = alreadyExists ? " (dezenas repetidas de outro jogo)" : "";
+    showToast(labelTxt, nums.map(pad2).join(" - ") + extraWarn);
+  }
+
+  function deleteCustomGame(customId) {
+    const prevLen = state.customGames.length;
+    state.customGames = state.customGames.filter(function (cg) { return cg.id !== customId; });
+    if (state.customGames.length === prevLen) return;
+    saveCustomGames();
+    rebuildGamesIndex();
+    renderAll();
+    showToast("Jogo removido", "Lista e estatísticas atualizadas neste aparelho.");
   }
 
   function applyManualNumbers() {
@@ -1316,9 +1538,10 @@
     let fired = {};
     try { fired = JSON.parse(safeGet(STORAGE_KEYS.firedAlerts) || "{}"); } catch (e) {}
 
+    const counts = getPoolCounts();
     const milestones = [
       { key: "h5", enabled: state.notifOpts.h5, max: 5 * 3600 * 1000, min: 4 * 3600 * 1000, title: "Faltam 5 horas!", body: "Mega da Virada 3100 começa às 11:00." },
-      { key: "h1", enabled: state.notifOpts.h1, max: 3600 * 1000, min: 300000, title: "Falta 1 hora!", body: "Abre os 219 jogos do bolão e prepara o café." },
+      { key: "h1", enabled: state.notifOpts.h1, max: 3600 * 1000, min: 300000, title: "Falta 1 hora!", body: "Abre os " + counts.totalPoolGames + " jogos do bolão e prepara o café." },
       { key: "now", enabled: state.notifOpts.now, max: 0, min: -600000, title: "Hora do sorteio!", body: "Concurso 3100 às 11:00. Buscando o resultado automaticamente!" }
     ];
     milestones.forEach(function (m) {
@@ -1337,10 +1560,11 @@
   }
 
   function buildICSContent() {
+    const counts = getPoolCounts();
     const events = [
-      { uid: "mega3100-5h@vininao11", start: "20270101T090000Z", end: "20270101T091500Z", summary: "Mega da Virada 3100 - faltam 5 horas", desc: "Contagem regressiva para o sorteio do bolao (73 bilhetes, 219 jogos)." },
+      { uid: "mega3100-5h@vininao11", start: "20270101T090000Z", end: "20270101T091500Z", summary: "Mega da Virada 3100 - faltam 5 horas", desc: "Contagem regressiva para o sorteio do bolao (" + counts.officialTickets + " bilhetes, " + counts.totalPoolGames + " jogos)." },
       { uid: "mega3100-1h@vininao11", start: "20270101T130000Z", end: "20270101T131500Z", summary: "Mega da Virada 3100 - falta 1 hora", desc: "O sorteio oficial ocorre as 11:00 (horario de Brasilia)." },
-      { uid: "mega3100-now@vininao11", start: "20270101T140000Z", end: "20270101T143000Z", summary: "Sorteio Mega da Virada 3100 (Bolao)", desc: "Abra o app Bolao 3100 para conferir os 219 jogos e a divisao por " + state.division.participants + " participantes." }
+      { uid: "mega3100-now@vininao11", start: "20270101T140000Z", end: "20270101T143000Z", summary: "Sorteio Mega da Virada 3100 (Bolao)", desc: "Abra o app Bolao 3100 para conferir os " + counts.totalPoolGames + " jogos e a divisao por " + state.division.participants + " participantes." }
     ];
     const lines = [
       "BEGIN:VCALENDAR",
@@ -1421,6 +1645,25 @@
     document.getElementById("btn-games-fetch").addEventListener("click", function () { fetchOfficialResult({ silent: false }); });
     document.getElementById("btn-settings-fetch").addEventListener("click", function () { fetchOfficialResult({ silent: false }); });
     document.getElementById("btn-home-poll-now").addEventListener("click", function () { fetchOfficialResult({ silent: false }); });
+    document.getElementById("btn-games-add").addEventListener("click", function () {
+      openAddGameModal(state.filter === "individual" ? "individual" : "pool");
+    });
+    document.getElementById("btn-empty-add").addEventListener("click", function () { openAddGameModal("individual"); });
+    document.getElementById("btn-settings-add-game").addEventListener("click", function () { openAddGameModal("pool"); });
+    document.querySelectorAll("[data-add-scope]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.addScope = btn.getAttribute("data-add-scope") === "individual" ? "individual" : "pool";
+        syncAddScopeButtons();
+      });
+    });
+    document.getElementById("add-game-input").addEventListener("input", updateAddGamePreview);
+    document.getElementById("btn-add-game-random").addEventListener("click", function () {
+      const pool = new Set();
+      while (pool.size < 6) pool.add(1 + Math.floor(Math.random() * 60));
+      document.getElementById("add-game-input").value = Array.from(pool).sort(function (a, b) { return a - b; }).map(pad2).join(" - ");
+      updateAddGamePreview();
+    });
+    document.getElementById("btn-add-game-save").addEventListener("click", saveCustomGame);
     document.getElementById("btn-games-manual").addEventListener("click", function () { openManualModal("official"); });
     document.getElementById("btn-settings-manual").addEventListener("click", function () { openManualModal("official"); });
     document.getElementById("btn-settings-sim").addEventListener("click", function () { openManualModal("sim"); });
@@ -1562,6 +1805,9 @@
     document.getElementById("modal-backdrop").addEventListener("click", function (e) {
       if (e.target.id === "modal-backdrop") closeModals();
     });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") closeModals();
+    });
 
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden && isAutoPollActive()) {
@@ -1584,6 +1830,7 @@
   function init() {
     injectCanvasAppleTouchIcon();
     loadPersistedState();
+    rebuildGamesIndex();
     applyTheme(state.theme);
     bindEvents();
     updateCountdown();

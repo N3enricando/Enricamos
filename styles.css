@@ -1775,3 +1775,103 @@ html[data-theme="light"] .icon-moon { display: block; }
     transition-duration: 0.01ms !important;
   }
 }
+.btn-add-game {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+  border: 1px dashed var(--emerald-border);
+  box-shadow: var(--inner-sheen);
+}
+
+.btn-add-game:active {
+  background: var(--surface-hover);
+  transform: scale(0.985);
+}
+
+.game-card.is-custom-pool {
+  border-color: var(--emerald-border);
+}
+
+.game-card.is-individual {
+  border-color: var(--gold-border);
+}
+
+.badge-scope {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.badge-scope.pool {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+  border: 1px solid var(--emerald-border);
+}
+
+.badge-scope.individual {
+  background: var(--gold-soft);
+  color: var(--gold);
+  border: 1px solid var(--gold-border);
+}
+
+.btn-del-game {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.btn-del-game svg {
+  width: 13px;
+  height: 13px;
+}
+
+.btn-del-game:hover,
+.btn-del-game:active {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.segmented-sm .seg-btn {
+  padding: 9px 10px;
+}
+
+.sheet-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label-sm {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.sheet-input {
+  width: 100%;
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+
+.add-game-meta {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: -4px;
+}
