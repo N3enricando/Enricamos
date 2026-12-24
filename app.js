@@ -5,9 +5,10 @@
   const CONCURSO = 3100;
   const DRAW_ISO = "2027-01-01T11:00:00-03:00";
   const DRAW_TIME = new Date(DRAW_ISO).getTime();
+  const AUTO_POLL_INTERVAL_MS = 30000;
 
   const STORAGE_KEYS = {
-    theme: "mega3100_theme",
+    theme: "mega3100_theme_v2",
     result: "mega3100_official_result",
     division: "mega3100_division",
     notifPref: "mega3100_notif_pref",
@@ -32,20 +33,13 @@
 
   const FUNNY_QUOTES = [
     "Contagem regressiva para ficarmos ricos",
-    "Cachorro Caramelo oficializado como amuleto",
+    "Sorte boa é aquela conferida sem pressa",
     "Já pode rascunhar a carta de demissão (só rascunhar)",
     "Se bater as 6, ninguém mais responde no grupo",
     "Modo milionário carregando... confia nas 6",
     "Falta pouco pra virar sócio da paz e do descanso",
     "Prepara o sorriso de quem fingiu costume",
     "O Pix de 2027 já está no aquecimento"
-  ];
-
-  const PRELOADER_MSGS = [
-    "Chamando o Caramelo da Sorte...",
-    "Polindo as moedas de ouro...",
-    "Conferindo os 219 jogos...",
-    "Tudo pronto, bora ficar rico!"
   ];
 
   const RAW_TICKETS = [
@@ -156,7 +150,7 @@
 
   const state = {
     tab: "home",
-    theme: "dark",
+    theme: "light",
     officialResult: null,
     simResult: null,
     division: Object.assign({}, DEFAULT_DIVISION),
@@ -166,12 +160,20 @@
     manualMode: "official",
     swRegistration: null,
     notifTimer: null,
-    quoteIdx: 0,
-    preloaderTimers: []
+    autoPollTimer: null,
+    isFetching: false,
+    nextPollAt: 0,
+    lastCheckAt: null,
+    pollAttempts: 0,
+    quoteIdx: 0
   };
 
   function pad2(n) {
     return String(Math.max(0, Math.floor(n))).padStart(2, "0");
+  }
+
+  function fmtTimeBR(dateObj) {
+    return pad2(dateObj.getHours()) + ":" + pad2(dateObj.getMinutes()) + ":" + pad2(dateObj.getSeconds());
   }
 
   function fmtBRL(value) {
@@ -207,39 +209,41 @@
       c.width = 180;
       c.height = 180;
       const ctx = c.getContext("2d");
-      const bg = ctx.createRadialGradient(90, 56, 16, 90, 90, 114);
-      bg.addColorStop(0, "#0f533e");
-      bg.addColorStop(1, "#02110c");
+      const bg = ctx.createLinearGradient(0, 0, 180, 180);
+      bg.addColorStop(0, "#10b981");
+      bg.addColorStop(0.55, "#059669");
+      bg.addColorStop(1, "#064e3b");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, 180, 180);
-      ctx.strokeStyle = "#fbbf24";
-      ctx.lineWidth = 6;
+
+      const glow = ctx.createRadialGradient(48, 36, 8, 90, 90, 120);
+      glow.addColorStop(0, "rgba(167, 243, 208, 0.34)");
+      glow.addColorStop(1, "rgba(167, 243, 208, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 180, 180);
+
+      ctx.save();
+      ctx.translate(90, 90);
+      const scale = 180 / 512 * 1.12;
+      ctx.scale(scale, scale);
+      const petal = new Path2D("M0 -17 C-46 -39 -75 -83 -53 -117 C-35 -145 0 -129 0 -105 C0 -129 35 -145 53 -117 C75 -83 46 -39 0 -17 Z");
+      ctx.fillStyle = "#ffffff";
+      [45, 135, 225, 315].forEach(function (deg) {
+        ctx.save();
+        ctx.rotate(deg * Math.PI / 180);
+        ctx.fill(petal);
+        ctx.restore();
+      });
+      const gold = ctx.createRadialGradient(-7, -7, 3, 0, 0, 26);
+      gold.addColorStop(0, "#fef9c3");
+      gold.addColorStop(0.5, "#fbbf24");
+      gold.addColorStop(1, "#d97706");
+      ctx.fillStyle = gold;
       ctx.beginPath();
-      ctx.arc(90, 90, 74, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = "#d9822b";
-      ctx.beginPath();
-      ctx.arc(90, 90, 42, 0, Math.PI * 2);
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#fff4dc";
-      ctx.beginPath();
-      ctx.ellipse(90, 105, 25, 17, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#21120a";
-      ctx.beginPath();
-      ctx.arc(74, 83, 5.5, 0, Math.PI * 2);
-      ctx.arc(106, 83, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(90, 97, 8.5, 5.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#34d399";
-      ctx.beginPath();
-      ctx.moveTo(64, 126);
-      ctx.lineTo(116, 126);
-      ctx.lineTo(90, 154);
-      ctx.closePath();
-      ctx.fill();
+      ctx.restore();
+
       const link = document.createElement("link");
       link.rel = "apple-touch-icon";
       link.href = c.toDataURL("image/png");
@@ -249,7 +253,7 @@
 
   function loadPersistedState() {
     const savedTheme = safeGet(STORAGE_KEYS.theme);
-    state.theme = (savedTheme === "light" || savedTheme === "dark") ? savedTheme : "dark";
+    state.theme = (savedTheme === "light" || savedTheme === "dark") ? savedTheme : "light";
 
     const savedRes = safeGet(STORAGE_KEYS.result);
     if (savedRes) {
@@ -387,11 +391,13 @@
   }
 
   function applyTheme(theme) {
-    state.theme = theme === "light" ? "light" : "dark";
+    state.theme = theme === "dark" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", state.theme);
     safeSet(STORAGE_KEYS.theme, state.theme);
     const meta = document.getElementById("meta-theme-color");
-    if (meta) meta.setAttribute("content", state.theme === "light" ? "#edf5f1" : "#040b09");
+    if (meta) meta.setAttribute("content", state.theme === "dark" ? "#06100d" : "#f3f7f5");
+    const statusBar = document.getElementById("meta-status-bar");
+    if (statusBar) statusBar.setAttribute("content", state.theme === "dark" ? "black-translucent" : "default");
     document.querySelectorAll("[data-theme-choice]").forEach(function (btn) {
       btn.classList.toggle("active", btn.getAttribute("data-theme-choice") === state.theme);
     });
@@ -419,7 +425,7 @@
 
   function createStarSVG() {
     return '<svg class="fx-star" viewBox="0 0 24 24" fill="none">' +
-      '<path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4Z" fill="#fef08a"/>' +
+      '<path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4Z" fill="#fbbf24"/>' +
       '</svg>';
   }
 
@@ -428,7 +434,7 @@
     if (!layer) return;
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    const total = intensity === "high" ? 36 : 20;
+    const total = intensity === "high" ? 34 : 18;
     const vw = window.innerWidth || 390;
     const vh = window.innerHeight || 844;
 
@@ -473,84 +479,6 @@
     }
   }
 
-  function runPreloader(isReplay) {
-    const preloader = document.getElementById("preloader");
-    const bar = document.getElementById("preloader-bar");
-    const msg = document.getElementById("preloader-msg");
-    if (!preloader) return;
-
-    state.preloaderTimers.forEach(function (t) { clearTimeout(t); });
-    state.preloaderTimers = [];
-
-    let finished = false;
-    let activeTl = null;
-    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    preloader.style.display = "flex";
-    preloader.classList.remove("is-done");
-    if (bar) bar.style.width = "6%";
-    if (msg) msg.textContent = PRELOADER_MSGS[0];
-
-    function finish() {
-      if (finished) return;
-      finished = true;
-      state.preloaderTimers.forEach(function (t) { clearTimeout(t); });
-      state.preloaderTimers = [];
-      if (activeTl && typeof activeTl.kill === "function") activeTl.kill();
-      preloader.classList.add("is-done");
-      setTimeout(function () {
-        if (finished) preloader.style.display = "none";
-      }, 480);
-      if (window.gsap && !reduced) {
-        window.gsap.fromTo(".cd-unit", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.48, stagger: 0.06, ease: "power3.out", clearProps: "transform" });
-      }
-      if (!isReplay) triggerLuckBurst("normal");
-    }
-
-    preloader.onclick = finish;
-    preloader.onkeydown = function (ev) {
-      if (ev.key === "Enter" || ev.key === " " || ev.key === "Escape") {
-        ev.preventDefault();
-        finish();
-      }
-    };
-
-    const steps = [
-      { t: 420, p: 32, m: PRELOADER_MSGS[1] },
-      { t: 980, p: 66, m: PRELOADER_MSGS[2] },
-      { t: 1520, p: 95, m: PRELOADER_MSGS[3] },
-      { t: 1920, p: 100, m: PRELOADER_MSGS[3] }
-    ];
-    steps.forEach(function (s) {
-      state.preloaderTimers.push(setTimeout(function () {
-        if (msg) msg.textContent = s.m;
-        if (bar && !window.gsap) bar.style.width = s.p + "%";
-      }, s.t));
-    });
-
-    state.preloaderTimers.push(setTimeout(finish, 3400));
-
-    if (reduced) {
-      if (bar) bar.style.width = "100%";
-      state.preloaderTimers.push(setTimeout(finish, 380));
-      return;
-    }
-
-    if (window.gsap) {
-      activeTl = window.gsap.timeline({ onComplete: finish });
-      activeTl.fromTo("#caramelo-svg", { scale: 0.76, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, ease: "back.out(1.6)" }, 0);
-      activeTl.fromTo(".preloader-kicker, .preloader-title, .preloader-msg", { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.42, stagger: 0.06, ease: "power3.out" }, 0.16);
-      if (bar) activeTl.to(bar, { width: "100%", duration: 1.9, ease: "power2.inOut" }, 0.06);
-      activeTl.to(".preloader-inner", { scale: 0.94, y: -12, opacity: 0, duration: 0.28, ease: "power2.in" }, 2.08);
-    } else {
-      if (bar) {
-        bar.style.transition = "width 1.8s ease";
-        requestAnimationFrame(function () { bar.style.width = "100%"; });
-      }
-      state.preloaderTimers.push(setTimeout(finish, 2100));
-    }
-  }
-
   function moveNavIndicator(tab) {
     const idxMap = { home: 0, games: 1, prizes: 2, settings: 3 };
     const idx = idxMap[tab] || 0;
@@ -579,7 +507,7 @@
     window.scrollTo({ top: 0, behavior: "auto" });
     const activeView = document.querySelector(".view.active");
     if (activeView && window.gsap) {
-      window.gsap.fromTo(activeView, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out", clearProps: "transform" });
+      window.gsap.fromTo(activeView, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.26, ease: "power3.out", clearProps: "transform" });
     }
     if (tab === "games") renderGames();
     if (tab === "prizes") renderPrizes();
@@ -597,6 +525,81 @@
     }, 200);
   }
 
+  function isAutoPollActive() {
+    return Date.now() >= DRAW_TIME && !state.officialResult;
+  }
+
+  function updateAutoPollUI() {
+    const active = isAutoPollActive();
+    const homeCard = document.getElementById("home-auto-poll");
+    const homeTitle = document.getElementById("home-poll-title");
+    const homeMeta = document.getElementById("home-poll-meta");
+    const gamesBar = document.getElementById("games-auto-poll");
+    const gamesText = document.getElementById("games-poll-text");
+
+    if (homeCard) homeCard.classList.toggle("hidden", !active);
+    if (gamesBar) gamesBar.classList.toggle("hidden", !active);
+    if (!active) return;
+
+    const secsLeft = state.nextPollAt ? Math.max(0, Math.ceil((state.nextPollAt - Date.now()) / 1000)) : 0;
+    let statusLine = "";
+    if (state.isFetching) {
+      statusLine = "Consultando API da Caixa agora...";
+    } else if (state.lastCheckAt) {
+      statusLine = "Última busca: " + state.lastCheckAt + " · próxima em " + secsLeft + "s";
+    } else {
+      statusLine = "Verificando automaticamente a cada 30s";
+    }
+
+    if (homeTitle) {
+      homeTitle.textContent = state.isFetching ? "Verificando resultado..." : "Aguardando resultado oficial";
+    }
+    if (homeMeta) homeMeta.textContent = statusLine;
+    if (gamesText) gamesText.textContent = statusLine;
+  }
+
+  function stopAutoPoll() {
+    if (state.autoPollTimer) {
+      clearInterval(state.autoPollTimer);
+      state.autoPollTimer = null;
+    }
+    state.nextPollAt = 0;
+    updateAutoPollUI();
+  }
+
+  function startAutoPoll() {
+    if (state.officialResult) {
+      stopAutoPoll();
+      return;
+    }
+    if (state.autoPollTimer) return;
+    state.nextPollAt = Date.now() + AUTO_POLL_INTERVAL_MS;
+    fetchOfficialResult({ silent: true });
+    state.autoPollTimer = setInterval(function () {
+      if (state.officialResult) {
+        stopAutoPoll();
+        return;
+      }
+      if (Date.now() < DRAW_TIME) return;
+      state.nextPollAt = Date.now() + AUTO_POLL_INTERVAL_MS;
+      fetchOfficialResult({ silent: true });
+    }, AUTO_POLL_INTERVAL_MS);
+    updateAutoPollUI();
+  }
+
+  function evaluateAutoPollSchedule() {
+    if (state.officialResult) {
+      if (state.autoPollTimer) stopAutoPoll();
+      return;
+    }
+    if (Date.now() >= DRAW_TIME) {
+      if (!state.autoPollTimer) startAutoPoll();
+      else updateAutoPollUI();
+    } else if (state.autoPollTimer) {
+      stopAutoPoll();
+    }
+  }
+
   function updateCountdown() {
     const diff = DRAW_TIME - Date.now();
     const dEl = document.getElementById("cd-days");
@@ -609,6 +612,8 @@
       hEl.textContent = "00";
       mEl.textContent = "00";
       sEl.textContent = "00";
+      evaluateAutoPollSchedule();
+      updateAutoPollUI();
       return;
     }
     const totalSec = Math.floor(diff / 1000);
@@ -681,12 +686,15 @@
   function renderHome() {
     const draw = getActiveDraw();
     document.getElementById("sim-banner").classList.toggle("hidden", !state.simResult);
+    document.getElementById("home-kpi-participants").textContent = String(state.division.participants);
 
     const pill = document.getElementById("draw-status-pill");
     const statusText = document.getElementById("draw-status-text");
     const miniWrap = document.getElementById("home-drawn-mini");
     const miniLabel = document.getElementById("home-drawn-mini-lbl");
     const miniBalls = document.getElementById("home-drawn-balls");
+
+    pill.classList.remove("sim", "live");
 
     if (draw && draw.isSim) {
       pill.classList.add("sim");
@@ -695,16 +703,20 @@
       miniLabel.textContent = "Dezenas simuladas";
       renderDrawnBallsInto(miniBalls, draw);
     } else if (draw) {
-      pill.classList.remove("sim");
-      statusText.textContent = "Resultado carregado · Concurso 3100";
+      statusText.textContent = "Resultado oficial · Concurso 3100";
       miniWrap.classList.remove("hidden");
       miniLabel.textContent = "Dezenas sorteadas · " + draw.source;
       renderDrawnBallsInto(miniBalls, draw);
+    } else if (Date.now() >= DRAW_TIME) {
+      pill.classList.add("live");
+      statusText.textContent = "Buscando resultado · Concurso 3100";
+      miniWrap.classList.add("hidden");
     } else {
-      pill.classList.remove("sim");
-      statusText.textContent = Date.now() >= DRAW_TIME ? "Sorteio liberado · Concurso 3100" : "Concurso 3100 · 01 jan 2027 · 11h";
+      statusText.textContent = "Concurso 3100 · 01 jan 2027 · 11h";
       miniWrap.classList.add("hidden");
     }
+
+    updateAutoPollUI();
   }
 
   function renderGames() {
@@ -718,12 +730,24 @@
     const st = computeDrawStats(draw);
 
     renderDrawnBallsInto(document.getElementById("games-drawn-balls"), draw);
-    document.getElementById("games-draw-badge").textContent = draw ? (draw.isSim ? "Simulação" : draw.source) : "Aguardando";
+    const badge = document.getElementById("games-draw-badge");
+    badge.className = "mini-badge";
+    if (draw) {
+      badge.textContent = draw.isSim ? "Simulação" : draw.source;
+      badge.classList.add(draw.isSim ? "warn" : "ok");
+    } else if (isAutoPollActive()) {
+      badge.textContent = "Buscando...";
+      badge.classList.add("warn");
+    } else {
+      badge.textContent = "Aguardando";
+    }
+
     document.getElementById("games-best-hit").textContent = draw ? (st.bestHit + "/6") : "—";
     document.getElementById("games-prize-count").textContent = draw ? String(st.totalPrizes) : "0";
     document.getElementById("games-total-count").textContent = String(ALL_GAMES.length);
 
     clearBtn.classList.toggle("hidden", !state.search.trim());
+    updateAutoPollUI();
 
     let filtered = ALL_GAMES.map(function (g) {
       return { game: g, hits: draw ? countHits(g.nums, draw.nums) : 0 };
@@ -842,11 +866,15 @@
       const cell = document.createElement("button");
       cell.type = "button";
       cell.className = "hm-cell";
-      const alpha = 0.08 + ratio * 0.6;
-      cell.style.backgroundColor = isLight
-        ? "rgba(4, 120, 87, " + alpha.toFixed(2) + ")"
-        : "rgba(16, 185, 129, " + (0.06 + ratio * 0.56).toFixed(2) + ")";
-      cell.style.color = ratio > 0.58 ? "#ffffff" : "var(--text)";
+      if (isLight) {
+        const alpha = 0.06 + ratio * 0.84;
+        cell.style.backgroundColor = "rgba(4, 120, 87, " + alpha.toFixed(2) + ")";
+        cell.style.color = ratio > 0.82 ? "#ffffff" : "#062a1f";
+      } else {
+        const alpha = 0.08 + ratio * 0.62;
+        cell.style.backgroundColor = "rgba(16, 185, 129, " + alpha.toFixed(2) + ")";
+        cell.style.color = ratio > 0.56 ? "#ffffff" : "var(--text)";
+      }
       cell.innerHTML = '<span class="hm-num">' + pad2(n) + '</span><span class="hm-cnt">' + f + '</span>';
       cell.addEventListener("click", (function (num) {
         return function () {
@@ -886,6 +914,7 @@
     document.getElementById("input-prize").value = String(state.division.prizeTotal);
     document.getElementById("input-custom-quotas").value = String(state.division.customQuotas);
     document.getElementById("custom-quota-result").textContent = fmtBRL(math.perCustom);
+    document.getElementById("home-kpi-participants").textContent = String(p);
 
     document.querySelectorAll(".preset-chip").forEach(function (btn) {
       btn.classList.toggle("active", Number(btn.getAttribute("data-prize")) === state.division.prizeTotal);
@@ -933,10 +962,23 @@
     showToast("Resumo pronto", "Copie o texto manualmente neste navegador.", "warn");
   }
 
-  async function fetchOfficialResult() {
-    const buttons = [document.getElementById("btn-games-fetch"), document.getElementById("btn-settings-fetch")].filter(Boolean);
-    buttons.forEach(function (b) { b.disabled = true; });
-    showToast("Consultando...", "Buscando concurso " + CONCURSO + " na API oficial.");
+  async function fetchOfficialResult(options) {
+    const silent = Boolean(options && options.silent);
+    if (state.isFetching) return false;
+    state.isFetching = true;
+    state.pollAttempts += 1;
+
+    const buttons = [
+      document.getElementById("btn-games-fetch"),
+      document.getElementById("btn-settings-fetch"),
+      document.getElementById("btn-home-poll-now")
+    ].filter(Boolean);
+
+    if (!silent) {
+      buttons.forEach(function (b) { b.disabled = true; });
+      showToast("Consultando...", "Buscando concurso " + CONCURSO + " na API oficial.");
+    }
+    updateAutoPollUI();
 
     const endpoints = [
       "https://servicebus2.caixa.gov.br/portaldeloterias/api/megasena/" + CONCURSO,
@@ -951,15 +993,24 @@
         clearTimeout(timer);
         if (!res.ok) continue;
         const data = await res.json();
-        const rawNums = data.listaDezenas || data.dezenas || [];
+        const apiNum = Number((data && (data.numero || data.concurso)) || 0);
+        if (apiNum && apiNum !== CONCURSO) continue;
+        const rawNums = (data && (data.listaDezenas || data.dezenas)) || [];
         if (Array.isArray(rawNums) && rawNums.length === 6) {
           const parsed = rawNums.map(function (x) { return parseInt(x, 10); }).sort(function (a, b) { return a - b; });
-          if (parsed.every(function (n) { return n >= 1 && n <= 60; })) {
+          const unique = new Set(parsed);
+          if (unique.size === 6 && parsed.every(function (n) { return n >= 1 && n <= 60; })) {
             found = { nums: parsed, source: "API Caixa", fetchedAt: new Date().toISOString() };
             break;
           }
         }
       } catch (e) {}
+    }
+
+    state.isFetching = false;
+    state.lastCheckAt = fmtTimeBR(new Date());
+    if (!found && isAutoPollActive()) {
+      state.nextPollAt = Date.now() + AUTO_POLL_INTERVAL_MS;
     }
     buttons.forEach(function (b) { b.disabled = false; });
 
@@ -967,19 +1018,31 @@
       state.simResult = null;
       state.officialResult = found;
       safeSet(STORAGE_KEYS.result, JSON.stringify(found));
+      stopAutoPoll();
       renderAll();
       const st = computeDrawStats(found);
-      showToast("Concurso 3100 atualizado", found.nums.map(pad2).join(" - ") + " · Melhor: " + st.bestHit + "/6");
+      const summary = found.nums.map(pad2).join(" - ") + " · Melhor: " + st.bestHit + "/6";
+      showToast("Concurso 3100 atualizado!", summary);
       playChime();
       vibrateDevice([140, 60, 140]);
+      if (state.notifOpts.now) {
+        deliverSystemNotification("Resultado oficial · Concurso 3100", summary);
+      }
       if (st.totalPrizes > 0) triggerLuckBurst("high");
-    } else {
+      return true;
+    }
+
+    updateAutoPollUI();
+    if (!silent) {
       showToast(
-        Date.now() < DRAW_TIME ? "Concurso ainda não sorteado" : "Consulta indisponível agora",
-        "Cole as 6 dezenas manualmente ou use o modo Simular sorteio.",
+        Date.now() < DRAW_TIME ? "Concurso ainda não sorteado" : "Resultado ainda não publicado",
+        Date.now() < DRAW_TIME
+          ? "A busca automática iniciará às 11h de 01/01/2027."
+          : "Seguiremos verificando automaticamente a cada 30s.",
         "warn"
       );
     }
+    return false;
   }
 
   function openSheet(id) {
@@ -1038,11 +1101,12 @@
       renderAll();
       const st = computeDrawStats(getActiveDraw());
       showToast("Simulação aplicada", "Melhor: " + st.bestHit + "/6 · Quadras: " + st.quadras + " · Quinas: " + st.quinas + " · Senas: " + st.senas);
-      triggerLuckBurst(st.totalPrizes > 0 ? "high" : "normal");
+      if (st.totalPrizes > 0) triggerLuckBurst("high");
     } else {
       state.simResult = null;
       state.officialResult = { nums: nums, source: "Manual", fetchedAt: new Date().toISOString() };
       safeSet(STORAGE_KEYS.result, JSON.stringify(state.officialResult));
+      stopAutoPoll();
       closeModals();
       renderAll();
       const st = computeDrawStats(getActiveDraw());
@@ -1051,21 +1115,6 @@
       vibrateDevice([140, 60, 140]);
       if (st.totalPrizes > 0) triggerLuckBurst("high");
     }
-  }
-
-  function renderAuditSheet() {
-    const wrap = document.getElementById("audit-list");
-    if (!wrap) return;
-    wrap.innerHTML = "";
-    const frag = document.createDocumentFragment();
-    RAW_TICKETS.forEach(function (t) {
-      const row = document.createElement("div");
-      row.className = "audit-row";
-      row.innerHTML = "<strong>Bilhete " + pad2(t[0]) + " · " + t[1] + "</strong><span>" + t[2] + "</span>";
-      frag.appendChild(row);
-    });
-    wrap.appendChild(frag);
-    openSheet("sheet-audit");
   }
 
   function getNotificationEnv() {
@@ -1224,7 +1273,7 @@
       safeSet(STORAGE_KEYS.notifPref, result);
       renderNotificationStatus();
       if (result === "granted") {
-        const delivered = await deliverSystemNotification("Bolão 3100 ativo", "Alertas liberados (Android & iOS). Sorteio 01/01/2027 às 11:00.");
+        const delivered = await deliverSystemNotification("Bolão 3100 ativo", "Alertas liberados. Sorteio 01/01/2027 às 11:00.");
         showToast("Alertas ativados", delivered ? "Notificação enviada ao sistema." : "Permissão concedida neste aparelho.");
         checkForegroundAlerts();
       } else {
@@ -1238,7 +1287,7 @@
   async function handleTestNotification() {
     const env = getNotificationEnv();
     if (env.hasNotification && env.permission === "granted") {
-      const ok = await deliverSystemNotification("Teste · Bolão 3100", "Caramelo da Sorte avisou: alertas funcionando!");
+      const ok = await deliverSystemNotification("Teste · Bolão 3100", "Alertas funcionando perfeitamente!");
       showToast("Teste enviado", ok ? "Confira a bandeja ou Central de Notificações." : "Alerta exibido dentro do app.", ok ? "" : "warn");
       return;
     }
@@ -1270,7 +1319,7 @@
     const milestones = [
       { key: "h5", enabled: state.notifOpts.h5, max: 5 * 3600 * 1000, min: 4 * 3600 * 1000, title: "Faltam 5 horas!", body: "Mega da Virada 3100 começa às 11:00." },
       { key: "h1", enabled: state.notifOpts.h1, max: 3600 * 1000, min: 300000, title: "Falta 1 hora!", body: "Abre os 219 jogos do bolão e prepara o café." },
-      { key: "now", enabled: state.notifOpts.now, max: 0, min: -600000, title: "Hora do sorteio!", body: "Concurso 3100 às 11:00. Hora de conferir!" }
+      { key: "now", enabled: state.notifOpts.now, max: 0, min: -600000, title: "Hora do sorteio!", body: "Concurso 3100 às 11:00. Buscando o resultado automaticamente!" }
     ];
     milestones.forEach(function (m) {
       if (m.enabled && !fired[m.key] && diff <= m.max && diff > m.min) {
@@ -1369,8 +1418,9 @@
     document.getElementById("btn-share-header").addEventListener("click", shareSummary);
     document.getElementById("btn-share-prizes").addEventListener("click", shareSummary);
 
-    document.getElementById("btn-games-fetch").addEventListener("click", fetchOfficialResult);
-    document.getElementById("btn-settings-fetch").addEventListener("click", fetchOfficialResult);
+    document.getElementById("btn-games-fetch").addEventListener("click", function () { fetchOfficialResult({ silent: false }); });
+    document.getElementById("btn-settings-fetch").addEventListener("click", function () { fetchOfficialResult({ silent: false }); });
+    document.getElementById("btn-home-poll-now").addEventListener("click", function () { fetchOfficialResult({ silent: false }); });
     document.getElementById("btn-games-manual").addEventListener("click", function () { openManualModal("official"); });
     document.getElementById("btn-settings-manual").addEventListener("click", function () { openManualModal("official"); });
     document.getElementById("btn-settings-sim").addEventListener("click", function () { openManualModal("sim"); });
@@ -1379,9 +1429,6 @@
     document.getElementById("btn-download-ics").addEventListener("click", downloadICS);
     document.getElementById("btn-ios-ics").addEventListener("click", downloadICS);
     document.getElementById("btn-android-ics").addEventListener("click", downloadICS);
-    document.getElementById("btn-settings-burst").addEventListener("click", function () { triggerLuckBurst("high"); });
-    document.getElementById("btn-settings-preloader").addEventListener("click", function () { runPreloader(true); });
-    document.getElementById("btn-open-audit").addEventListener("click", renderAuditSheet);
     document.getElementById("btn-ios-guide").addEventListener("click", function () { openSheet("sheet-ios"); });
     document.getElementById("btn-android-guide").addEventListener("click", function () { openSheet("sheet-android"); });
 
@@ -1396,7 +1443,13 @@
       state.simResult = null;
       safeRemove(STORAGE_KEYS.result);
       renderAll();
-      showToast("Resultado limpo", "O painel voltou a aguardar o sorteio oficial.");
+      evaluateAutoPollSchedule();
+      showToast(
+        "Resultado limpo",
+        Date.now() >= DRAW_TIME
+          ? "Busca automática retomada para o concurso 3100."
+          : "O painel voltou a aguardar o sorteio oficial."
+      );
     });
 
     document.getElementById("games-search").addEventListener("input", function (e) {
@@ -1509,6 +1562,23 @@
     document.getElementById("modal-backdrop").addEventListener("click", function (e) {
       if (e.target.id === "modal-backdrop") closeModals();
     });
+
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && isAutoPollActive()) {
+        fetchOfficialResult({ silent: true });
+      }
+    });
+    window.addEventListener("online", function () {
+      if (isAutoPollActive()) {
+        fetchOfficialResult({ silent: true });
+      }
+    });
+  }
+
+  function animateEntrance() {
+    if (!window.gsap) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    window.gsap.fromTo(".cd-unit", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.42, stagger: 0.05, ease: "power3.out", clearProps: "transform" });
   }
 
   function init() {
@@ -1527,7 +1597,8 @@
     moveNavIndicator("home");
     registerServiceWorker();
     scheduleForegroundAlerts();
-    runPreloader(false);
+    evaluateAutoPollSchedule();
+    animateEntrance();
   }
 
   if (document.readyState === "loading") {

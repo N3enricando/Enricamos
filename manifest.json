@@ -1,13 +1,13 @@
 {
   "name": "Bolão 3100 · Mega da Virada 2026",
   "short_name": "Bolão 3100",
-  "description": "Conferência executiva dos 73 bilhetes (219 jogos) do bolão Mega da Virada — Concurso 3100. 100% código SVG.",
+  "description": "Conferência dos 73 bilhetes (219 jogos) do bolão Mega da Virada — Concurso 3100.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#040b09",
-  "theme_color": "#040b09",
+  "background_color": "#f3f7f5",
+  "theme_color": "#f3f7f5",
   "lang": "pt-BR",
   "icons": [
     {

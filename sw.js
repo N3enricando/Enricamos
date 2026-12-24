@@ -1,4 +1,4 @@
-const CACHE_NAME = "bolao-3100-v6-svg";
+const CACHE_NAME = "bolao-3100-v7";
 const ASSETS = [
   "./",
   "./index.html",
